@@ -27,8 +27,10 @@ import org.folio.dew.client.EmailClient;
 import org.folio.dew.client.TemplateEngineClient;
 import org.folio.dew.domain.dto.templateengine.TemplateProcessingRequest;
 import org.folio.dew.domain.dto.templateengine.TemplateProcessingResponse;
+import org.folio.dew.domain.dto.templateengine.context.ClaimOrderLineContext;
 import org.folio.dew.domain.dto.templateengine.context.ClaimingTemplateContext;
 import org.folio.dew.domain.dto.templateengine.context.OrderingTemplateContext;
+import org.folio.dew.domain.dto.templateengine.context.PieceClaimSequenceContext;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -52,6 +54,10 @@ import lombok.SneakyThrows;
 
 class SendToEmailTaskletTest extends BaseBatchTest {
 
+  private static final String CLAIM_SEQUENCE_ID = "6f0e3a3c-6a7d-4b4b-9d3f-1c2b3a4d5e6f";
+  private static final String CLAIMED_PIECES_WITH_SEQUENCE = "[{\"id\":\"d4f4c0e6-0c3b-4b7e-9a7c-1f2e3d4c5b6a\","
+    + "\"poLineId\":\"f7cebba9-900d-4e46-ac96-9dfdb6da214e\",\"receivingStatus\":\"Claim sent\","
+    + "\"claim\":{\"sequence\":{\"id\":\"" + CLAIM_SEQUENCE_ID + "\",\"stage\":2}}}]";
   private static final String CLAIMED_PIECES = "[{\"id\":\"d4f4c0e6-0c3b-4b7e-9a7c-1f2e3d4c5b6a\","
     + "\"poLineId\":\"f7cebba9-900d-4e46-ac96-9dfdb6da214e\",\"receivingStatus\":\"Claim sent\"}]";
 
@@ -142,6 +148,26 @@ class SendToEmailTaskletTest extends BaseBatchTest {
 
     assertThat(jobExecution.getExitStatus()).isEqualTo(ExitStatus.COMPLETED);
     assertThat(captureTemplateContext()).isInstanceOf(ClaimingTemplateContext.class);
+  }
+
+  @Test
+  @DirtiesContext
+  void testSendEmailSuccessful_forClaimingIntegrationType_withClaimSequence() throws Exception {
+    JobOperatorTestUtils testLauncher = createTestLauncher(edifactExportJob);
+
+    var jobParameters = getJobParameters("edifact/edifactEmailClaimsExport.json");
+    ExecutionContext executionContext = getExecutionContext();
+    executionContext.put(ACQ_EXPORT_ORDERS, "[" + getMockData("edifact/acquisitions/composite_purchase_order.json") + "]");
+    executionContext.put(ACQ_EXPORT_PIECES, CLAIMED_PIECES_WITH_SEQUENCE);
+    JobExecution jobExecution = testLauncher.startStep("sendToEmailStep", jobParameters, executionContext);
+
+    assertThat(jobExecution.getExitStatus()).isEqualTo(ExitStatus.COMPLETED);
+    var context = (ClaimingTemplateContext) captureTemplateContext();
+    var line = (ClaimOrderLineContext) context.getOrders().get(0).orderLines().get(0).orderLine();
+    assertThat(line.getPieces().get(0).getClaim().getSequence()).isEqualTo(PieceClaimSequenceContext.builder()
+      .id(CLAIM_SEQUENCE_ID)
+      .stage(2)
+      .build());
   }
 
   @ParameterizedTest
