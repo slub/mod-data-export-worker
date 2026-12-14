@@ -152,7 +152,11 @@ OrderingTemplateContext / ClaimingTemplateContext
                 ├── format                   # Physical, Electronic, Other
                 ├── supplement               # boolean
                 ├── receiptDate              # expected receipt date, yyyy-MM-dd
-                └── externalNote             # note to the vendor (internalNote and comment are never exported)
+                ├── externalNote             # note to the vendor (internalNote and comment are never exported)
+                └── claim                    # absent when the piece is not claimed by a claim sequence
+                    └── sequence
+                        ├── id               # claim sequence UUID
+                        └── stage            # stage just sent (1, 2, 3, ...); absent if not stored on the piece
 ```
 > **Null/empty policy:** missing values are rendered as safe defaults rather than
 > `null`, so templates can reference any field without null checks.
@@ -169,9 +173,16 @@ OrderingTemplateContext / ClaimingTemplateContext
 >
 > **Pieces:** `orderLine.pieces[]` lists the claimed pieces of the line, one entry per piece (not grouped
 > like the claims CSV), sorted by `receiptDate` (pieces without one last), then `displaySummary`. Inside
-> `{{#pieces}}…{{/pieces}}` the piece fields are addressed directly, e.g. `{{enumeration}}`; every field always has a
-> value, so a template never falls back to an outer field. The key is absent in an orders export. Only PO lines with claimed pieces are included in a
+> `{{#pieces}}…{{/pieces}}` the piece fields are addressed directly, e.g. `{{enumeration}}`; every field except
+> `claim` always has a value, so a template never falls back to an outer field. The key is absent in an orders export. Only PO lines with claimed pieces are included in a
 > claims export, and a claims job without claimed pieces fails instead of sending an email.
+>
+> **Claim sequence:** `claim.sequence.{id, stage}` is copied from the stored `piece.claim.sequence`, which
+> mod-orders writes before the export job starts, so `stage` is the stage of the claim being sent. Pieces
+> claimed by interval have no `claim`. The names of the sequence and stage are not provided; templates
+> write their own label per stage, e.g. `{{#claim.sequence}}Claim stage {{stage}}{{/claim.sequence}}`
+> (Mustache) or `{{#where orderLine.pieces "claim.sequence.stage" "2"}}…{{/where}}` (Handlebars; `where`
+> compares as strings).
 
 #### Example payload — orders
 
@@ -307,7 +318,7 @@ OrderingTemplateContext / ClaimingTemplateContext
 
 #### Example payload — claims
 
-A serial with two claimed issues on the same PO line. Only PO lines with claimed pieces are included.
+A serial with two claimed issues on the same PO line: the first at stage 2 of a claim sequence, the second claimed by interval (no `claim`). Only PO lines with claimed pieces are included.
 
 <details>
 <summary>Show claims example</summary>
@@ -415,7 +426,13 @@ A serial with two claimed issues on the same PO line. Only PO lines with claimed
                 "format": "Physical",
                 "supplement": false,
                 "receiptDate": "2027-03-01",
-                "externalNote": "Second reminder – please deliver urgently"
+                "externalNote": "Second reminder – please deliver urgently",
+                "claim": {
+                  "sequence": {
+                    "id": "6f0e3a3c-6a7d-4b4b-9d3f-1c2b3a4d5e6f",
+                    "stage": 2
+                  }
+                }
               },
               {
                 "title": "Bibliotheksforum Aktuell",
