@@ -59,5 +59,9 @@ components:
       $ref: '../../../../folio-export-common/schemas/acquisitions/mod-orders-storage/piece.json#/Piece'
     pieceCollection:
       $ref: '../../../../folio-export-common/schemas/acquisitions/mod-orders-storage/piece_collection.json#/PieceCollection'
+    pieceClaim:
+      $ref: '../../../../folio-export-common/schemas/acquisitions/mod-orders-storage/piece_claim.json#/PieceClaim'
+    pieceClaimSequence:
+      $ref: '../../../../folio-export-common/schemas/acquisitions/mod-orders-storage/piece_claim_sequence.json#/PieceClaimSequence'
     ordersTitle:
       $ref: '../../../../folio-export-common/schemas/acquisitions/mod-orders-storage/title.json#/OrdersTitle'

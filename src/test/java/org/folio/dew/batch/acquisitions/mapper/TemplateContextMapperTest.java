@@ -12,6 +12,8 @@ import org.folio.dew.client.OrdersStorageClient;
 import org.folio.dew.domain.dto.CompositePurchaseOrder;
 import org.folio.dew.domain.dto.OrdersTitle;
 import org.folio.dew.domain.dto.Piece;
+import org.folio.dew.domain.dto.PieceClaim;
+import org.folio.dew.domain.dto.PieceClaimSequence;
 import org.folio.dew.domain.dto.PoLine;
 import org.folio.dew.domain.dto.acquisitions.edifact.Organization;
 import org.folio.dew.domain.dto.acquisitions.edifact.OrganizationAddress;
@@ -21,6 +23,7 @@ import org.folio.dew.domain.dto.templateengine.context.ClaimingTemplateContext;
 import org.folio.dew.domain.dto.templateengine.context.CustomFieldContext;
 import org.folio.dew.domain.dto.templateengine.context.OrderingTemplateContext;
 import org.folio.dew.domain.dto.templateengine.context.OrderLineContext;
+import org.folio.dew.domain.dto.templateengine.context.PieceClaimSequenceContext;
 import org.folio.dew.domain.dto.templateengine.context.PieceContext;
 import org.folio.dew.domain.dto.templateengine.context.UserContext;
 import org.junit.jupiter.api.BeforeEach;
@@ -45,6 +48,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
@@ -54,6 +58,7 @@ class TemplateContextMapperTest {
   private static final UUID BILL_TO_UUID = UUID.fromString("22222222-2222-2222-2222-222222222222");
   private static final String SHIP_TO_ADDRESS = "Library Loading Dock, 123 Main St, Springfield IL";
   private static final String BILL_TO_ADDRESS = "Accounts Payable, PO Box 42, Springfield IL";
+  private static final String SEQUENCE_ID = "6f0e3a3c-6a7d-4b4b-9d3f-1c2b3a4d5e6f";
   private static final String VENDOR_UUID = "50fb6ae0-cdf1-11e8-a8d5-f2801f1b9fd1";
 
   @Mock
@@ -471,6 +476,43 @@ class TemplateContextMapperTest {
   }
 
   @Test
+  void buildClaimContext_pieceWithoutSequence_hasNoClaim() throws IOException {
+    var order = loadOrder("edifact/acquisitions/composite_purchase_order_email_context.json");
+
+    var pieceContext = singlePiece(mapper.buildClaimContext(List.of(order), List.of(piece(order.getPoLines().get(0), "Heft 1", null))));
+
+    assertThat(pieceContext.getClaim()).isNull();
+  }
+
+  @Test
+  void buildClaimContext_pieceWithSequence_mapsIdAndStage() throws IOException {
+    var order = loadOrder("edifact/acquisitions/composite_purchase_order_email_context.json");
+    var line = order.getPoLines().get(0);
+    var piece1 = piece(line, "Heft 1", null).claim(claim(SEQUENCE_ID, 2));
+    var piece2 = piece(line, "Heft 2", null).claim(claim(SEQUENCE_ID, null));
+
+    var ctx = mapper.buildClaimContext(List.of(order), List.of(piece1, piece2));
+
+    var pieces = ((ClaimOrderLineContext) ctx.getOrders().get(0).orderLines().get(0).orderLine()).getPieces();
+    assertThat(pieces).extracting(piece -> piece.getClaim().getSequence()).containsExactly(
+      sequenceContext(2),
+      sequenceContext(null));
+    verifyNoInteractions(ordersStorageClient);
+  }
+
+  @Test
+  void buildClaimContext_json_containsClaimSequenceUnderPiece() throws IOException {
+    var order = loadOrder("edifact/acquisitions/composite_purchase_order_email_context.json");
+    var piece = piece(order.getPoLines().get(0), "Heft 1", null).claim(claim(SEQUENCE_ID, 2));
+
+    var json = objectMapper.valueToTree(mapper.buildClaimContext(List.of(order), List.of(piece)));
+
+    var sequence = json.at("/orders/0/orderLines/0/orderLine/pieces/0/claim/sequence");
+    assertThat(sequence.get("id").asText()).isEqualTo(SEQUENCE_ID);
+    assertThat(sequence.get("stage").asInt()).isEqualTo(2);
+  }
+
+  @Test
   void buildContext_json_containsNoPieces() throws IOException {
     var order = loadOrder("edifact/acquisitions/composite_purchase_order_email_context.json");
 
@@ -487,6 +529,14 @@ class TemplateContextMapperTest {
       .poLineNumber("10000-2");
     order.getPoLines().add(secondLine);
     return order;
+  }
+
+  private PieceClaim claim(String sequenceId, Integer stage) {
+    return new PieceClaim().sequence(new PieceClaimSequence().id(UUID.fromString(sequenceId)).stage(stage));
+  }
+
+  private PieceClaimSequenceContext sequenceContext(Integer stage) {
+    return PieceClaimSequenceContext.builder().id(SEQUENCE_ID).stage(stage).build();
   }
 
   private Piece piece(PoLine line, String displaySummary, LocalDate receiptDate) {

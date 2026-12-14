@@ -29,6 +29,8 @@ import org.folio.dew.domain.dto.templateengine.context.OrderMetadataContext;
 import org.folio.dew.domain.dto.templateengine.context.OrderWrapper;
 import org.folio.dew.domain.dto.templateengine.context.OrganizationAddressContext;
 import org.folio.dew.domain.dto.templateengine.context.OrganizationContext;
+import org.folio.dew.domain.dto.templateengine.context.PieceClaimContext;
+import org.folio.dew.domain.dto.templateengine.context.PieceClaimSequenceContext;
 import org.folio.dew.domain.dto.templateengine.context.PieceContext;
 import org.folio.dew.domain.dto.templateengine.context.ProductIdContext;
 import org.folio.dew.domain.dto.templateengine.context.TenantAddressContext;
@@ -237,7 +239,20 @@ public class TemplateContextMapper {
       .supplement(Optional.ofNullable(piece.getSupplement()).orElse(false))
       .receiptDate(getFormattedDate(piece.getReceiptDate()))
       .externalNote(StringUtils.defaultString(piece.getExternalNote()))
+      .claim(mapClaim(piece))
       .build();
+  }
+
+  private PieceClaimContext mapClaim(Piece piece) {
+    return Optional.ofNullable(piece.getClaim())
+      .map(PieceClaim::getSequence)
+      .map(sequence -> PieceClaimContext.builder()
+        .sequence(PieceClaimSequenceContext.builder()
+          .id(Objects.toString(sequence.getId(), null))
+          .stage(sequence.getStage())
+          .build())
+        .build())
+      .orElse(null);
   }
 
   private <S, T> List<T> mapList(List<S> source, Function<S, T> mapper) {

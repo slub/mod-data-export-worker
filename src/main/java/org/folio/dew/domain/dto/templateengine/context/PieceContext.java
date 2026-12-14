@@ -18,4 +18,5 @@ public class PieceContext {
   private Boolean supplement;
   private String receiptDate;       // expected receipt date, yyyy-MM-dd
   private String externalNote;
+  private PieceClaimContext claim;    // null when the piece is not claimed by a claim sequence
 }
