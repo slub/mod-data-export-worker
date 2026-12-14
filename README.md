@@ -318,7 +318,7 @@ OrderingTemplateContext / ClaimingTemplateContext
 
 #### Example payload — claims
 
-A serial with two claimed issues on the same PO line: the first at stage 2 of a claim sequence, the second claimed by interval (no `claim`). Only PO lines with claimed pieces are included.
+A serial with two claimed issues on the same PO line: the first at stage 2 of a claim sequence, the second claimed by interval. Only PO lines with claimed pieces are included.
 
 <details>
 <summary>Show claims example</summary>
